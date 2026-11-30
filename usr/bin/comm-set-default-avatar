@@ -6,6 +6,9 @@
 
 DEFAULT_ICON="/etc/gdm-logo.png"
 ACCOUNTS_DIR="/var/lib/AccountsService/users"
+# On the live medium GDM autologins this user into biglinux-livecd's wizard.
+LIVE_USER="community"
+LIVE_SESSION="livecdWayland"
 
 # Exit if default icon doesn't exist
 [[ -f "$DEFAULT_ICON" ]] || exit 0
@@ -40,5 +43,13 @@ while IFS=: read -r username _ uid _ _ _ _; do
         # No AccountsService file - create it
         printf '[User]\nIcon=%s\n' "$DEFAULT_ICON" > "$user_file"
         chmod 600 "$user_file"
+    fi
+
+    if [[ -x /usr/bin/startbiglive && "$username" == "$LIVE_USER" ]]; then
+        if grep -q "^XSession=" "$user_file"; then
+            sed -i "s|^XSession=.*|XSession=$LIVE_SESSION|" "$user_file"
+        else
+            sed -i "/^\[User\]/a XSession=$LIVE_SESSION" "$user_file"
+        fi
     fi
 done < /etc/passwd
