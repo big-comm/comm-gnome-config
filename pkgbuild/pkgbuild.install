@@ -133,10 +133,7 @@ post_install() {
 
     manage_wallpaper_service "enable"
 
-    # Set default avatar for all users and enable boot-time service
-    printMsg "Setting default user avatar for GDM..."
-    /usr/bin/comm-set-default-avatar 2>/dev/null
-    systemctl enable comm-set-default-avatar.service >/dev/null 2>&1
+    systemctl enable comm-live-session.service >/dev/null 2>&1
 
     if [ $theme_result -eq 0 ]; then
         printMsg "BigCommunity GNOME ready - wallpaper sync active!"
@@ -160,6 +157,10 @@ post_upgrade() {
     systemctl disable comm-gdm-wallpaper-pending.service 2>/dev/null || true
     rm -f "/usr/share/gnome-shell/gnome-shell-theme.gresource.pending"
 
+    # comm-live-session replaced comm-set-default-avatar, whose unit file is gone
+    # by now, so systemctl can no longer disable it.
+    rm -f "/etc/systemd/system/multi-user.target.wants/comm-set-default-avatar.service"
+
     apply_appropriate_theme
     theme_result=$?
 
@@ -171,10 +172,7 @@ post_upgrade() {
 
     manage_wallpaper_service "restart"
 
-    # Update default avatar for any new users
-    printMsg "Updating default user avatar for GDM..."
-    /usr/bin/comm-set-default-avatar 2>/dev/null
-    systemctl enable comm-set-default-avatar.service >/dev/null 2>&1
+    systemctl enable comm-live-session.service >/dev/null 2>&1
 
     if [ $theme_result -eq 0 ]; then
         printMsg "BigCommunity GNOME upgraded - wallpaper sync active!"
@@ -190,9 +188,7 @@ pre_remove() {
 
     manage_wallpaper_service "stop"
 
-    # Stop and disable avatar service
-    systemctl stop comm-set-default-avatar.service >/dev/null 2>&1
-    systemctl disable comm-set-default-avatar.service >/dev/null 2>&1
+    systemctl disable comm-live-session.service >/dev/null 2>&1
 
     # Restore original gnome-session binary (if wrapper was created)
     if [ -f "/usr/share/libalpm/scripts/startgnome-community-cleanup" ]; then

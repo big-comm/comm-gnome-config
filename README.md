@@ -84,6 +84,10 @@ You can simulate the startup process in a terminal:
 bash -x /usr/bin/startgnome-community
 ```
 
+`systemd-exposure.json` pins the highest `systemd-analyze security` score each
+system service may reach; a change that loosens a service's sandboxing fails
+against it.
+
 ---
 
 ## 🤝 Contributing

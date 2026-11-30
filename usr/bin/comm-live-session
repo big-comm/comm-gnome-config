@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+
+# BigCommunity - On the live medium GDM autologins the live user into
+# biglinux-livecd's wizard session (startbiglive) instead of plain GNOME.
+
+USER_FILE="/var/lib/AccountsService/users/community"
+SESSION="livecdWayland"
+
+if [[ ! -f "$USER_FILE" ]]; then
+    printf '[User]\nXSession=%s\n' "$SESSION" > "$USER_FILE"
+    chmod 600 "$USER_FILE"
+elif grep -q "^XSession=" "$USER_FILE"; then
+    sed -i "s|^XSession=.*|XSession=$SESSION|" "$USER_FILE"
+elif grep -q "^\[User\]" "$USER_FILE"; then
+    sed -i "/^\[User\]/a XSession=$SESSION" "$USER_FILE"
+else
+    printf '\n[User]\nXSession=%s\n' "$SESSION" >> "$USER_FILE"
+fi
