@@ -39,6 +39,7 @@ It acts as the bridge between the BigLinux infrastructure and the vanilla GNOME 
   - Auto-selects the best GTK4 renderer (`gl` vs `cairo`).
   - Integrates **JamesDSP** for superior audio processing.
 - **Keyboard Smarts**: Configures X11 and IBus layouts automatically.
+- **Samba on Demand**: Samba starts when a folder is shared instead of at every boot. big-nautilus starts it when you share a folder, and `biglinux-samba-shares.path` (from biglinux-improve-compatibility) starts it at boot while any folder is shared. A machine that shares a section of `smb.conf` or has a Samba account for `[homes]` keeps Samba at boot.
 
 ---
 

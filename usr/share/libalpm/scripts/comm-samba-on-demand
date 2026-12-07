@@ -1,0 +1,59 @@
+#!/bin/bash
+# Samba starts when a folder is shared, not at boot: big-nautilus starts it
+# when a folder is shared while it is stopped, and biglinux-samba-shares.path
+# starts it at boot while any folder is shared. Runs once per machine, and
+# again after manjaro-settings-samba enables smb and nmb on its install.
+set -euo pipefail
+
+marker=/var/lib/comm-gnome-config/samba-on-demand
+
+[[ ${1-} == --samba-installed || ! -e $marker ]] || exit 0
+[[ -e /usr/lib/nautilus/extensions-4/libnautilus-sharing.so ]] || exit 0
+[[ -e /usr/lib/systemd/system/biglinux-samba-shares.path ]] || exit 0
+[[ -e /usr/lib/systemd/system/smb.service ]] || exit 0
+
+# The decision is remembered once made, never when a step failed first.
+remember() {
+    mkdir -p "${marker%/*}"
+    : >"$marker"
+}
+
+# Samba turned off at boot stays off: the path unit would start it for the
+# shares left behind.
+if ! systemctl is-enabled --quiet smb.service; then
+    remember
+    exit 0
+fi
+
+# Samba stays at boot for what no share file shows: a section of smb.conf
+# that manjaro-settings-samba did not ship, or an account with a Samba
+# password for [homes]. The rule is biglinux-samba-on-demand's, copied while
+# that script leaves every GNOME machine alone; it belongs there once it
+# checks for big-nautilus's sharing instead.
+config=$(testparm -s 2>/dev/null) || exit 0
+while read -r line; do
+    case $line in
+    '[global]' | '[homes]' | '[printers]' | '[print$]') ;;
+    '['*)
+        remember
+        exit 0
+        ;;
+    esac
+done <<<"$config"
+
+accounts=$(pdbedit -L 2>/dev/null) || exit 0
+if [[ -n $accounts ]]; then
+    remember
+    exit 0
+fi
+
+systemctl disable smb.service nmb.service
+systemctl enable biglinux-samba-shares.path
+remember
+
+# Started now too, so that a folder shared before the next boot starts Samba
+# without asking for a password; a chroot (an ISO build, an install) has no
+# systemd to start it.
+if [[ -d /run/systemd/system ]] && ! systemd-detect-virt --quiet --chroot; then
+    systemctl start biglinux-samba-shares.path
+fi
