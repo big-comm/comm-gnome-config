@@ -114,7 +114,9 @@ manage_service() {
         "enable")
             echo "BigCommunity: Enabling wallpaper sync service" >> $log_file
             systemctl enable wallpaper-monitor.service >/dev/null 2>&1
-            systemctl start wallpaper-monitor.service >/dev/null 2>&1
+            if systemctl is-active --quiet gdm.service; then
+                systemctl start wallpaper-monitor.service >/dev/null 2>&1
+            fi
             ;;
         "disable")
             echo "BigCommunity: Disabling wallpaper sync service" >> $log_file

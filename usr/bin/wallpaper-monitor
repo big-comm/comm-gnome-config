@@ -4,6 +4,10 @@
 BigCommunity Wallpaper Monitor Service
 This script monitors the user's desktop wallpaper and updates the GDM login screen
 when the wallpaper changes. Optimized for BigCommunity distro.
+
+It runs beside GDM only (the unit is wanted by gdm.service) and sleeps between
+events: logind's signals say when the active session changes, and `dconf watch`
+in that session says when its wallpaper does.
 """
 
 import os
@@ -13,7 +17,12 @@ import subprocess
 import logging
 import signal
 import pwd
-import select
+
+import gi
+
+gi.require_version("Gio", "2.0")
+gi.require_version("GLibUnix", "2.0")
+from gi.repository import Gio, GLib, GLibUnix
 
 # Configure logging
 logging.basicConfig(
@@ -32,18 +41,12 @@ BACKGROUND_KEYS = [
     "/org/gnome/desktop/background/picture-uri",
     "/org/gnome/desktop/background/picture-uri-dark",
 ]
-MONITOR_CHECK_INTERVAL = 60
-SESSION_CHECK_INTERVAL = 10
-POLL_FALLBACK_INTERVAL = 10
-
-_last_monitor_check = 0
-_last_should_monitor = None
-
-def signal_handler(sig, frame):
-    """Signal handler for safe shutdown"""
-    global running
-    logging.info(f"Signal received: {sig}")
-    running = False
+# Seconds before a failed GDM update, a dconf watcher that ended or a session
+# whose bus is not up yet is tried again.
+RETRY_SECONDS = 10
+# How many times a new session's bus is looked for before giving up on it.
+BUS_TRIES = 12
+LOGIND = "org.freedesktop.login1"
 
 def is_pid_running(pid):
     """Return True when a lock owner still exists."""
@@ -152,32 +155,17 @@ def is_gdm_settings_installed():
         logging.error(f"Error checking gdm-settings: {str(e)}")
         return False
 
-def should_monitor_wallpaper(force=False):
+def should_monitor_wallpaper():
     """Check if we should monitor wallpaper (gdm-settings not installed)"""
-    global _last_monitor_check, _last_should_monitor
-
-    now = time.monotonic()
-    if (
-        not force
-        and _last_should_monitor is not None
-        and now - _last_monitor_check < MONITOR_CHECK_INTERVAL
-    ):
-        return _last_should_monitor
-
-    _last_monitor_check = now
     if is_gdm_settings_installed():
-        _last_should_monitor = False
-        return _last_should_monitor
-    
+        return False
+
     # Check if our theme files exist
     default_theme = run_command(['/usr/share/libalpm/scripts/gdm-theme-path', 'default'])
     if not default_theme or not os.path.exists(default_theme):
         logging.warning("BigCommunity: Default theme backup not found")
-        _last_should_monitor = False
-        return _last_should_monitor
-    
-    _last_should_monitor = True
-    return _last_should_monitor
+        return False
+    return True
 
 def get_session_info(session_id):
     """Get loginctl properties for a session"""
@@ -358,19 +346,6 @@ def run_user_command(user, command, display=None, dbus_address=None, timeout=10)
         timeout=timeout,
     )
 
-def start_user_process(user, command, display=None, dbus_address=None):
-    """Start a long-running command in the user session."""
-    try:
-        return subprocess.Popen(
-            user_command_args(user, command, display, dbus_address),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-    except Exception as e:
-        logging.warning(f"Failed to start user process {command}: {e}")
-        return None
-
 def get_user_wallpaper(user, display, dbus_address):
     """Get user's current wallpaper"""
     if not user or not display or not dbus_address:
@@ -426,158 +401,193 @@ def update_gdm_wallpaper(user, display, dbus_address, wallpaper_uri=None):
     finally:
         release_lock(lock_fd)
 
-def stop_process(process):
-    """Terminate a helper process without leaving a dconf watch behind."""
-    if not process or process.poll() is not None:
-        return
-    process.terminate()
-    try:
-        process.wait(timeout=3)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait(timeout=3)
 
-def monitor_session(session_id, user, display, dbus_address):
-    """Monitor one graphical session using dconf watch with polling fallback."""
-    logging.info(f"BigCommunity: Monitoring wallpaper for user {user}")
-    watch = start_user_process(
-        user,
-        ['dconf', 'watch', BACKGROUND_PATH],
-        display,
-        dbus_address,
-    )
-    if watch:
+class Monitor:
+    """Follows the active user session and its wallpaper, by events only."""
+
+    def __init__(self, loop):
+        self.loop = loop
+        self.session_id = None
+        self.user = None
+        self.display = None
+        self.dbus_address = None
+        self.watch = None
+        self.cancel = None
+        self.old_wallpaper = None
+        self.retry_wallpaper = None
+        self.retry_source = 0
+        self.settle_source = 0
+        self.bus_tries = 0
+        bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+        # The seat's ActiveSession changes on a switch of user or VT; the
+        # manager's signals cover a session that starts or ends.
+        bus.signal_subscribe(
+            LOGIND, "org.freedesktop.DBus.Properties", "PropertiesChanged",
+            "/org/freedesktop/login1/seat/seat0", None,
+            Gio.DBusSignalFlags.NONE, self.on_logind, None,
+        )
+        for member in ("SessionNew", "SessionRemoved"):
+            bus.signal_subscribe(
+                LOGIND, "org.freedesktop.login1.Manager", member,
+                "/org/freedesktop/login1", None,
+                Gio.DBusSignalFlags.NONE, self.on_logind, None,
+            )
+        self.follow_active_session()
+
+    def on_logind(self, *_args):
+        self.follow_active_session()
+
+    def follow_active_session(self):
+        session_id = get_active_session()
+        if session_id == self.session_id and (self.watch or self.retry_source):
+            return
+        if session_id != self.session_id:
+            self.leave_session()
+            self.session_id = session_id
+            self.bus_tries = 0
+        if not session_id:
+            return
+        self.user = get_session_user(session_id)
+        self.display = get_session_display(session_id)
+        self.dbus_address = get_dbus_address(self.user) if self.user else None
+        if not self.user or not self.dbus_address:
+            self.bus_tries += 1
+            if self.bus_tries < BUS_TRIES:
+                self.schedule_retry()
+            else:
+                logging.warning(f"No session bus for session {session_id}")
+            return
+        logging.info(f"BigCommunity: Monitoring wallpaper for user {self.user}")
+        self.start_watch()
+        self.sync()
+
+    def leave_session(self):
+        """Stop following the session, after one last try of a failed update."""
+        self.stop_watch()
+        self.clear_retry()
+        if self.settle_source:
+            GLib.source_remove(self.settle_source)
+            self.settle_source = 0
+        if self.session_id and self.retry_wallpaper:
+            logging.info("Final wallpaper sync retry before leaving session")
+            update_gdm_wallpaper(self.user, self.display, self.dbus_address, self.retry_wallpaper)
+        if self.session_id:
+            logging.info(f"Session {self.session_id} is no longer active")
+        self.session_id = None
+        self.old_wallpaper = None
+        self.retry_wallpaper = None
+
+    def start_watch(self):
+        try:
+            self.watch = Gio.Subprocess.new(
+                user_command_args(self.user, ['dconf', 'watch', BACKGROUND_PATH],
+                                  self.display, self.dbus_address),
+                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE,
+            )
+        except GLib.Error as e:
+            logging.warning(f"Failed to start dconf watch: {e.message}")
+            self.watch = None
+            self.schedule_retry()
+            return
         logging.info("BigCommunity: dconf wallpaper watcher active")
-    else:
-        logging.warning("BigCommunity: Falling back to wallpaper polling")
+        self.cancel = Gio.Cancellable()
+        self.lines = Gio.DataInputStream.new(self.watch.get_stdout_pipe())
+        self.read_line()
 
-    old_wallpaper = None
-    have_wallpaper = False
-    next_session_check = 0
-    next_poll = 0
-    retry_wallpaper = None
-    retry_after = 0
+    def read_line(self):
+        self.lines.read_line_async(GLib.PRIORITY_DEFAULT, self.cancel, self.on_line, self.watch)
 
-    try:
-        while running and should_monitor_wallpaper():
-            now = time.monotonic()
+    def on_line(self, stream, result, watch):
+        try:
+            line, _length = stream.read_line_finish_utf8(result)
+        except GLib.Error as e:
+            if e.matches(Gio.io_error_quark(), Gio.IOErrorEnum.CANCELLED):
+                return
+            line = None
+        if watch is not self.watch:
+            return
+        if line is None:
+            logging.warning("Wallpaper dconf watcher closed")
+            self.stop_watch()
+            self.schedule_retry()
+            return
+        # Let dconf settle when several keys change together.
+        if not self.settle_source:
+            self.settle_source = GLib.timeout_add(300, self.on_settled)
+        self.read_line()
 
-            if now >= next_session_check:
-                if get_active_session() != session_id:
-                    logging.info(f"Session {session_id} is no longer active")
-                    if retry_wallpaper:
-                        logging.info("Final wallpaper sync retry before leaving session")
-                        update_gdm_wallpaper(user, display, dbus_address, retry_wallpaper)
-                    break
-                next_session_check = now + SESSION_CHECK_INTERVAL
+    def on_settled(self):
+        self.settle_source = 0
+        self.sync()
+        return GLib.SOURCE_REMOVE
 
-            changed = not have_wallpaper
-            if retry_wallpaper and now >= retry_after:
-                changed = True
+    def stop_watch(self):
+        if self.cancel:
+            self.cancel.cancel()
+            self.cancel = None
+        if self.watch:
+            # runuser hands SIGTERM on to dconf; SIGKILL would leave dconf running.
+            self.watch.send_signal(signal.SIGTERM)
+            self.watch = None
 
-            if watch and watch.poll() is None and not changed:
-                readable, _, _ = select.select([watch.stdout], [], [], 1)
-                if readable:
-                    line = watch.stdout.readline()
-                    if line:
-                        logging.debug(f"Wallpaper dconf change: {line.strip()}")
-                        changed = True
-                    else:
-                        logging.warning("Wallpaper dconf watcher closed")
-                        stop_process(watch)
-                        watch = None
-                        next_poll = 0
-            elif watch and watch.poll() is not None:
-                stderr = watch.stderr.read().strip() if watch.stderr else ""
-                logging.warning(f"Wallpaper dconf watcher exited: {stderr}")
-                watch = None
-                next_poll = 0
+    def schedule_retry(self):
+        if not self.retry_source:
+            self.retry_source = GLib.timeout_add_seconds(RETRY_SECONDS, self.on_retry)
 
-            if not watch and not changed:
-                if now >= next_poll:
-                    changed = True
-                    next_poll = now + POLL_FALLBACK_INTERVAL
-                else:
-                    time.sleep(1)
-                    continue
+    def clear_retry(self):
+        if self.retry_source:
+            GLib.source_remove(self.retry_source)
+            self.retry_source = 0
 
-            if not changed:
-                continue
+    def on_retry(self):
+        self.retry_source = 0
+        if not self.watch:
+            self.follow_active_session()
+        elif self.retry_wallpaper:
+            self.sync()
+        return GLib.SOURCE_REMOVE
 
-            # Let dconf settle when several keys change together.
-            time.sleep(0.3)
-            new_wallpaper = get_user_wallpaper(user, display, dbus_address)
-            if not new_wallpaper:
-                have_wallpaper = True
-                continue
+    def sync(self):
+        """Give GDM the session's wallpaper when it changed or last failed."""
+        new_wallpaper = get_user_wallpaper(self.user, self.display, self.dbus_address)
+        if not new_wallpaper:
+            return
+        if new_wallpaper == self.old_wallpaper and new_wallpaper != self.retry_wallpaper:
+            return
+        logging.info(f"BigCommunity: Wallpaper changed to: {new_wallpaper}")
+        if update_gdm_wallpaper(self.user, self.display, self.dbus_address, new_wallpaper):
+            self.retry_wallpaper = None
+        else:
+            self.retry_wallpaper = new_wallpaper
+            logging.warning("GDM wallpaper update failed; will retry later")
+            self.schedule_retry()
+        self.old_wallpaper = new_wallpaper
 
-            if not have_wallpaper or new_wallpaper != old_wallpaper or retry_wallpaper == new_wallpaper:
-                logging.info(f"BigCommunity: Wallpaper changed to: {new_wallpaper}")
-                if update_gdm_wallpaper(user, display, dbus_address, new_wallpaper):
-                    retry_wallpaper = None
-                else:
-                    retry_wallpaper = new_wallpaper
-                    retry_after = time.monotonic() + POLL_FALLBACK_INTERVAL
-                    logging.warning("GDM wallpaper update failed; will retry later")
-                old_wallpaper = new_wallpaper
-                have_wallpaper = True
-    finally:
-        stop_process(watch)
+    def stop(self):
+        global running
+        running = False
+        self.stop_watch()
+        self.loop.quit()
+        return GLib.SOURCE_REMOVE
+
 
 def main():
     """Main function to monitor wallpaper changes"""
-    global running
-    
-    signal.signal(signal.SIGTERM, signal_handler)
-    signal.signal(signal.SIGINT, signal_handler)
-    
     if os.geteuid() != 0:
         logging.error("This script must be run as root")
         print("This script must be run as root")
         sys.exit(1)
-    
-    logging.info("BigCommunity wallpaper sync started")
-    
-    # Initial status check
-    if should_monitor_wallpaper(force=True):
-        logging.info("BigCommunity wallpaper sync active - monitoring enabled")
-    else:
+
+    if not should_monitor_wallpaper():
         logging.info("BigCommunity wallpaper sync in compatibility mode - gdm-settings detected")
-    
-    while running:
-        try:
-            # Check if we should continue monitoring
-            if not should_monitor_wallpaper():
-                logging.debug("Monitoring disabled - gdm-settings present")
-                time.sleep(MONITOR_CHECK_INTERVAL)
-                continue
-            
-            # Get active session
-            session_id = get_active_session()
-            if not session_id:
-                logging.debug("No active session found")
-                time.sleep(5)
-                continue
-            
-            user = get_session_user(session_id)
-            if not user:
-                logging.debug(f"No user found for session {session_id}")
-                time.sleep(5)
-                continue
-                
-            display = get_session_display(session_id)
-            dbus_address = get_dbus_address(user)
-            if not dbus_address:
-                logging.debug(f"Could not get DBUS address for user {user}")
-                time.sleep(5)
-                continue
-            monitor_session(session_id, user, display, dbus_address)
-                    
-        except Exception as e:
-            logging.error(f"Error in main loop: {str(e)}")
-            
-        time.sleep(5)
-    
+        return
+
+    logging.info("BigCommunity wallpaper sync started")
+    loop = GLib.MainLoop()
+    monitor = Monitor(loop)
+    for number in (signal.SIGTERM, signal.SIGINT):
+        GLibUnix.signal_add(GLib.PRIORITY_HIGH, number, monitor.stop)
+    loop.run()
     logging.info("BigCommunity wallpaper sync stopped")
 
 if __name__ == "__main__":

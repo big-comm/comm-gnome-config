@@ -1,6 +1,8 @@
 [Unit]
 Description=Wallpaper Monitor for GDM
-After=display-manager.service
+# Only GDM shows the wallpaper this copies: the monitor starts and stops with it.
+After=gdm.service
+PartOf=gdm.service
 
 [Service]
 Type=simple
@@ -9,4 +11,4 @@ Restart=on-failure
 RestartSec=5
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=gdm.service
