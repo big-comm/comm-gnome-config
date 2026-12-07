@@ -86,9 +86,11 @@ manage_wallpaper_service() {
                 systemctl stop wallpaper-monitor.service >/dev/null 2>&1
             else
                 printMsg "Enabling BigCommunity wallpaper sync service..."
-                systemctl enable wallpaper-monitor.service
-                printMsg "Starting wallpaper sync service..."
-                systemctl start wallpaper-monitor.service
+                # Wanted by gdm.service: it runs while GDM is the login screen.
+                systemctl reenable wallpaper-monitor.service
+                if systemctl is-active --quiet gdm.service; then
+                    systemctl start wallpaper-monitor.service
+                fi
             fi
             ;;
         "restart")
@@ -99,8 +101,16 @@ manage_wallpaper_service() {
             else
                 printMsg "Reloading systemd configuration..."
                 systemctl daemon-reload
-                printMsg "Restarting BigCommunity wallpaper sync..."
-                systemctl restart wallpaper-monitor.service
+                # Older versions were wanted by multi-user.target.
+                if systemctl is-enabled --quiet wallpaper-monitor.service; then
+                    systemctl reenable wallpaper-monitor.service
+                fi
+                if systemctl is-active --quiet gdm.service; then
+                    printMsg "Restarting BigCommunity wallpaper sync..."
+                    systemctl restart wallpaper-monitor.service
+                else
+                    systemctl stop wallpaper-monitor.service >/dev/null 2>&1
+                fi
             fi
             ;;
         "stop")

@@ -39,7 +39,7 @@ class ThemeTests(unittest.TestCase):
                 with mock.patch.object(monitor, 'is_gdm_settings_installed', return_value=False), \
                      mock.patch.object(monitor, 'run_command', return_value=default) as command, \
                      mock.patch.object(monitor.os.path, 'exists', return_value=exists):
-                    self.assertEqual(monitor.should_monitor_wallpaper(force=True), expected)
+                    self.assertEqual(monitor.should_monitor_wallpaper(), expected)
                     command.assert_called_once_with(['/usr/share/libalpm/scripts/gdm-theme-path', 'default'])
 
     def test_package_install_selects_custom_and_compatibility_theme(self):
