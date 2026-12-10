@@ -1,0 +1,44 @@
+[Unit]
+Description=Start the BigCommunity live session wizard
+ConditionPathExists=/usr/bin/startbiglive
+# accounts-daemon reads the account files once, when it starts, and GDM asks it
+# for the autologin session. manjaro-live rewrites the live user's file first.
+Before=accounts-daemon.service gdm.service display-manager.service
+After=local-fs.target manjaro-live.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/comm-live-session
+# Root, but it only edits the live user's file, which accountsservice's
+# directory holds.
+ReadWritePaths=/var/lib/AccountsService/users
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+PrivateUsers=full
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+# Not ~@privileged: sed -i keeps the file's owner with fchown.
+SystemCallFilter=~@resources
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

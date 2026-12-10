@@ -5,12 +5,12 @@ window-height=543
 window-is-maximized=false
 window-width=963
 
-[com/gexperts/Tilix]
-quake-specific-monitor=0
-
 [com/gexperts/Tilix/profiles/2b7c4080-0ddd-46c5-8f23-563fd3ba789d]
 background-transparency-percent=12
 visible-name='Default'
+
+[com/gexperts/Tilix]
+quake-specific-monitor=0
 
 [com/github/amezin/ddterm]
 background-opacity=0.80000000000000004
@@ -44,9 +44,6 @@ present-window-on-file-open=true
 loop-playlist=false
 maximized=false
 
-[io/github/realmazharhussain/GdmSettings]
-never-applied=false
-
 [io/github/realmazharhussain/GdmSettings/appearance]
 background-image='/usr/share/wallpapers/big-wallpaper-login.jpg'
 background-type='image'
@@ -72,6 +69,9 @@ welcome-message='BigCommunity'
 natural-scrolling=false
 pointer-acceleration='flat'
 speed=0.0
+
+[io/github/realmazharhussain/GdmSettings]
+never-applied=false
 
 [io/github/realmazharhussain/GdmSettings/night-light]
 enabled=false
@@ -107,7 +107,7 @@ time-format='24h'
 
 [io/github/realmazharhussain/GdmSettings/touchpad]
 disable-while-typing=true
-natural-scrolling=true
+natural-scrolling=false
 speed=0.0
 tap-to-click=false
 two-finger-scrolling=true
@@ -122,6 +122,21 @@ obex-enabled=false
 
 [org/blueman/general]
 window-properties=[500, 350, 411, 238]
+
+[org/communitybig/frosted-glass]
+calendar-enabled=false
+dock-enabled=true
+enabled=true
+glass-opacity=30
+layout-menus-enabled=true
+overview-enabled=true
+panel-enabled=true
+quick-settings-enabled=false
+system-dialogs-enabled=false
+windows-enabled=false
+
+[org/communitybig/layout-switcher/runtime]
+active-layout='BigGnome'
 
 [org/gnome/Console]
 font-scale=1.0
@@ -186,7 +201,7 @@ window-state=(980, 640, false)
 folder-children=['AudioVideo', 'Development', 'Game', 'Network', 'Office', 'Settings', 'Utilities', 'Utility', 'WebApps']
 
 [org/gnome/desktop/app-folders/folders/AudioVideo]
-apps=['com.biglinux.Iris.desktop', 'br.com.biglinux.VideoPlayer.desktop', 'br.com.biglinux.AudioPlayer.desktop', 'org.communitybig.ashytv.desktop', 'br.com.biglinux.microphone.desktop', 'br.com.biglinux.audio.converter.desktop', 'br.com.biglinux.converter.desktop', 'me.timschneeberger.jdsp4linux.desktop', 'mpv.desktop', 'org.gnome.NetworkDisplays.desktop', 'org.ffado.FfadoMixer.desktop']
+apps=['com.biglinux.Iris.desktop', 'br.com.biglinux.VideoPlayer.desktop', 'br.com.biglinux.AudioPlayer.desktop', 'org.communitybig.ashytv.desktop', 'br.com.biglinux.microphone.desktop', 'br.com.biglinux.audio.converter.desktop', 'br.com.biglinux.converter.desktop', 'br.com.biglinux.BigNetScreen.desktop', 'org.communitybig.bigrecorder.desktop', 'me.timschneeberger.jdsp4linux.desktop', 'mpv.desktop', 'org.ffado.FfadoMixer.desktop']
 categories=['AudioVideo']
 excluded-apps=['biglinux-noise-reduction-pipewire.desktop']
 name='AudioVideo.directory'
@@ -216,7 +231,7 @@ name='Office.directory'
 translate=true
 
 [org/gnome/desktop/app-folders/folders/Settings]
-apps=['br.com.biglinux-settings.desktop', 'org.gnome.tweaks.desktop', 'org.gnome.Settings.desktop', 'br.com.biglinux.bighardwareinfo.desktop', 'br.com.biglinux.grub-restore.desktop', 'br.com.biglinux.drivermanager.desktop', 'org.openrgb.OpenRGB.desktop', 'org.manjaro.pamac.manager.desktop', 'timeshift-gtk.desktop', 'system-config-printer-only-jobs.desktop', 'hplip.desktop', 'hp-uiscan.desktop', 'cups.desktop', 'kvantummanager.desktop', 'ca.desrt.dconf-editor.desktop', 'org.gnome.Extensions.desktop', 'com.sidevesh.Luminance.desktop', 'pamac-updates.desktop', 'system-config-printer.desktop', 'qefientrymanager.desktop']
+apps=['br.com.biglinux.BigGnomeCenter.desktop', 'br.com.biglinux-settings.desktop', 'org.gnome.tweaks.desktop', 'org.gnome.Settings.desktop', 'br.com.biglinux.bighardwareinfo.desktop', 'br.com.biglinux.grub-restore.desktop', 'br.com.biglinux.drivermanager.desktop', 'org.openrgb.OpenRGB.desktop', 'org.manjaro.pamac.manager.desktop', 'timeshift-gtk.desktop', 'system-config-printer-only-jobs.desktop', 'hplip.desktop', 'hp-uiscan.desktop', 'cups.desktop', 'kvantummanager.desktop', 'ca.desrt.dconf-editor.desktop', 'org.gnome.Extensions.desktop', 'com.sidevesh.Luminance.desktop', 'pamac-updates.desktop', 'system-config-printer.desktop', 'qefientrymanager.desktop']
 categories=['Settings']
 excluded-apps=['big-store.desktop', 'bigsettings.desktop']
 name='Settings.directory'
@@ -242,8 +257,8 @@ translate=true
 [org/gnome/desktop/background]
 color-shading-type='solid'
 picture-options='zoom'
-picture-uri='file:///usr/share/wallpapers/default-light.avif'
-picture-uri-dark='file:///usr/share/wallpapers/default-dark.avif'
+picture-uri='file:///usr/share/wallpapers/Snowy.avif'
+picture-uri-dark='file:///usr/share/wallpapers/Snowy.avif'
 primary-color='#ffffff'
 secondary-color='#000000'
 
@@ -252,6 +267,7 @@ sources=[('xkb', 'br')]
 xkb-options=['terminate:ctrl_alt_bksp']
 
 [org/gnome/desktop/interface]
+accent-color='blue'
 clock-show-weekday=true
 color-scheme='prefer-dark'
 cursor-theme='Bibata-Modern-Classic'
@@ -311,7 +327,7 @@ recent-files-max-age=-1
 [org/gnome/desktop/screensaver]
 color-shading-type='solid'
 picture-options='stretched'
-picture-uri='file:///usr/share/wallpapers/default-gnome.avif'
+picture-uri='file:///usr/share/wallpapers/Snowy.avif'
 primary-color='#ffffff'
 secondary-color='#000000'
 
@@ -344,16 +360,16 @@ sidebar-width=200
 window-height=480
 window-width=600
 
+[org/gnome/gnome-system-monitor/disktreenew]
+col-6-visible=true
+col-6-width=0
+
 [org/gnome/gnome-system-monitor]
 maximized=false
 network-total-in-bits=false
 show-dependencies=false
 show-whose-processes='user'
 window-state=(700, 500, 50, 50)
-
-[org/gnome/gnome-system-monitor/disktreenew]
-col-6-visible=true
-col-6-width=0
 
 [org/gnome/gnome-system-monitor/proctree]
 columns-order=[0, 1, 2, 3, 4, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
@@ -406,65 +422,39 @@ name='Ashy Terminal'
 sleep-inactive-ac-type='nothing'
 
 [org/gnome/shell]
+always-show-log-out=true
 app-picker-layout=[{'AudioVideo': <{'position': <0>}>, 'Office': <{'position': <1>}>, 'Utilities': <{'position': <2>}>, 'Settings': <{'position': <3>}>, 'Network': <{'position': <4>}>, 'Game': <{'position': <5>}>, 'WebApps': <{'position': <6>}>, 'com.biglinux.calamares-config.desktop': <{'position': <7>}>}]
 command-history=['ajustes', 'r']
-disabled-extensions=['ddterm@amezin.github.com', 'just-perfection-desktop@just-perfection', 'GPaste@gnome-shell-extensions.gnome.org', 'light-style@gnome-shell-extensions.gcampax.github.com']
-enabled-extensions=['layout-switcher-helper@bigcommunity.org', 'user-theme@gnome-shell-extensions.gcampax.github.com', 'appindicatorsupport@rgcjonas.gmail.com', 'dash-to-dock@micxgx.gmail.com', 'gsconnect@andyholmes.github.io', 'pamac-updates@manjaro.org', 'blur-my-shell@aunetx', 'legacyschemeautoswitcher@joshimukul29.gmail.com', 'drive-menu@gnome-shell-extensions.gcampax.github.com', 'copyous@boerdereinar.dev', 'big-shot@bigcommunity.org']
-favorite-apps=['org.gnome.Nautilus.desktop', 'brave-browser.desktop', 'org.gnome.Calculator.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Calendar.desktop', 'org.communitybig.ashyterm.desktop']
+disabled-extensions=['legacyschemeautoswitcher@joshimukul29.gmail.com', 'ddterm@amezin.github.com', 'just-perfection-desktop@just-perfection', 'GPaste@gnome-shell-extensions.gnome.org', 'light-style@gnome-shell-extensions.gcampax.github.com', 'user-theme@gnome-shell-extensions.gcampax.github.com', 'arcmenu@arcmenu.com', 'community-menu@communitybig.org', 'gtk4-ding@smedius.gitlab.com']
+enabled-extensions=['layout-switcher-helper@communitybig.org', 'layout-switcher-runtime@communitybig.org', 'appindicatorsupport@rgcjonas.gmail.com', 'big-clipboard@communitybig.org', 'big-shot@communitybig.org', 'frosted-glass@communitybig.org']
+favorite-apps=['org.gnome.Nautilus.desktop', 'brave-browser.desktop', 'org.gnome.Calculator.desktop', 'org.gnome.TextEditor.desktop', 'org.communitybig.ashyterm.desktop']
 welcome-dialog-last-shown-version='43.2'
 
-[org/gnome/shell/extensions/blur-my-shell]
-settings-version=2
-
-[org/gnome/shell/extensions/blur-my-shell/appfolder]
-brightness=0.59999999999999998
-sigma=30
-
-[org/gnome/shell/extensions/blur-my-shell/applications]
-blur=false
-blur-on-overview=false
-whitelist=@as []
-
-[org/gnome/shell/extensions/blur-my-shell/coverflow-alt-tab]
-pipeline='pipeline_default'
-
-[org/gnome/shell/extensions/blur-my-shell/dash-to-dock]
-blur=false
-brightness=0.29999999999999999
-override-background=true
-pipeline='pipeline_default_rounded'
-static-blur=true
-style-dash-to-dock=0
-unblur-in-overview=false
-
-[org/gnome/shell/extensions/blur-my-shell/lockscreen]
-pipeline='pipeline_default'
-
-[org/gnome/shell/extensions/blur-my-shell/overview]
-pipeline='pipeline_default'
-
-[org/gnome/shell/extensions/blur-my-shell/panel]
-blur=false
-brightness=0.60999999999999999
-override-background=true
-override-background-dynamically=false
-pipeline='pipeline_default'
-sigma=30
-static-blur=true
-style-panel=0
-unblur-in-overview=true
-
-[org/gnome/shell/extensions/blur-my-shell/screenshot]
-pipeline='pipeline_default'
-
-[org/gnome/shell/extensions/blur-my-shell/window-list]
-brightness=0.59999999999999998
-sigma=30
+[org/gnome/shell/extensions/community-menu]
+desktop-layout='BigGnome'
+layout='MINT'
 
 [org/gnome/shell/extensions/copyous]
+auto-hide-search=false
+clipboard-orientation='horizontal'
+clipboard-position-horizontal='fill'
+clipboard-position-vertical='top'
+dynamic-item-height=false
+header-controls-visibility='visible'
 history-length=70
+item-height=210
+item-width=250
 open-clipboard-dialog-shortcut=['<Super>v']
 paste-on-copy=false
+show-at-cursor=false
+show-at-pointer=false
+show-header=true
+
+[org/gnome/shell/extensions/copyous/file-item]
+file-preview-visibility='file-preview-or-file-info'
+
+[org/gnome/shell/extensions/copyous/link-item]
+link-preview-orientation='vertical'
 
 [org/gnome/shell/extensions/dash-to-dock]
 animation-time=0.49999999999999994
@@ -484,9 +474,10 @@ intellihide-mode='FOCUS_APPLICATION_WINDOWS'
 max-alpha=0.80000000000000004
 multi-monitor=true
 preferred-monitor=-2
-preferred-monitor-by-connector='Virtual-1'
+preferred-monitor-by-connector='primary'
 pressure-threshold=100.0
 require-pressure-to-show=true
+running-indicator-style='DEFAULT'
 scroll-action='switch-workspace'
 show-mounts=false
 transparency-mode='FIXED'
@@ -528,9 +519,6 @@ workspace=true
 workspace-background-corner-size=0
 workspace-popup=true
 workspaces-in-app-grid=true
-
-[org/gnome/shell/extensions/user-theme]
-name='Big-Blue'
 
 [org/gnome/shell/keybindings]
 toggle-message-tray=['<Super>e']
