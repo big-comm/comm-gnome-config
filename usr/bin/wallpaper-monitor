@@ -418,7 +418,9 @@ class Monitor:
         self.retry_source = 0
         self.settle_source = 0
         self.bus_tries = 0
-        bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+        # GIO holds the shared bus weakly: without this reference the
+        # connection closes when __init__ returns and no signal arrives.
+        self.bus = bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
         # The seat's ActiveSession changes on a switch of user or VT; the
         # manager's signals cover a session that starts or ends.
         bus.signal_subscribe(
